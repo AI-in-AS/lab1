@@ -34,15 +34,15 @@ _, test_idx = train_test_split(temp_idx, test_size=0.50, stratify=temp_targets, 
 test_dataset = Subset(datasets.ImageFolder(data_dir, transform=val_test_transforms), test_idx)
 test_loader = DataLoader(test_dataset, batch_size=32, shuffle=False)
 
-# 2. Загрузка обученной модели (по умолчанию exp1b_pretrained_adabound_best.pth)
+# 2. Загрузка обученной модели ResNeXt-50 + RAdam (Вариант 10)
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 model = models.resnext50_32x4d(weights=None)
 model.fc = nn.Linear(model.fc.in_features, len(class_names))
-model.load_state_dict(torch.load("./outputs/exp1b_pretrained_radam_best.pth", map_location=device))
+model.load_state_dict(torch.load("./outputs/exp1b_pretrained_radam_best.pth", map_location=device, weights_only=True))
 model = model.to(device)
 model.eval()
 
-# 3. Сбор 4 правильных и 4 ошибочных примеров
+# 3. Сбор 4 правильных и 4 ошибочных примеров с вероятностями
 correct_samples = []
 wrong_samples = []
 
@@ -55,27 +55,30 @@ def denormalize(tensor):
 with torch.no_grad():
     for inputs, labels in test_loader:
         outputs = model(inputs.to(device))
-        _, preds = torch.max(outputs, 1)
+        probs = torch.softmax(outputs, dim=1)
+        confs, preds = torch.max(probs, 1)
         preds = preds.cpu()
+        confs = confs.cpu()
         
-        for img, true_lbl, pred_lbl in zip(inputs, labels, preds):
+        for img, true_lbl, pred_lbl, conf in zip(inputs, labels, preds, confs):
+            conf_pct = conf.item() * 100
             if true_lbl == pred_lbl and len(correct_samples) < 4:
-                correct_samples.append((denormalize(img), class_names[true_lbl], class_names[pred_lbl]))
+                correct_samples.append((denormalize(img), class_names[true_lbl], class_names[pred_lbl], conf_pct))
             elif true_lbl != pred_lbl and len(wrong_samples) < 4:
-                wrong_samples.append((denormalize(img), class_names[true_lbl], class_names[pred_lbl]))
+                wrong_samples.append((denormalize(img), class_names[true_lbl], class_names[pred_lbl], conf_pct))
         if len(correct_samples) == 4 and len(wrong_samples) == 4:
             break
 
 # 4. Сохранение сетки 2x4
 fig, axes = plt.subplots(2, 4, figsize=(16, 8))
-for i, (img, t_name, p_name) in enumerate(correct_samples):
+for i, (img, t_name, p_name, conf_pct) in enumerate(correct_samples):
     axes[0, i].imshow(img)
-    axes[0, i].set_title(f"Верно:\n{p_name}", color="green", fontsize=10)
+    axes[0, i].set_title(f"Верно ({conf_pct:.1f}%):\n{p_name}", color="green", fontsize=10)
     axes[0, i].axis("off")
 
-for i, (img, t_name, p_name) in enumerate(wrong_samples):
+for i, (img, t_name, p_name, conf_pct) in enumerate(wrong_samples):
     axes[1, i].imshow(img)
-    axes[1, i].set_title(f"Ошибка:\nПредсказано: {p_name}\nИстина: {t_name}", color="red", fontsize=9)
+    axes[1, i].set_title(f"Ошибка ({conf_pct:.1f}%):\nПредсказано: {p_name}\nИстина: {t_name}", color="red", fontsize=9)
     axes[1, i].axis("off")
 
 plt.tight_layout()

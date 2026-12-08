@@ -31,7 +31,7 @@ CONFIG = {
     "img_size": 224,
     "batch_size": 32,
     "num_epochs": 15,             # Для полноценного схождения с нуля можно увеличить до 25-30
-    "lr_adam": 1e-4,              # Оптимальный LR для fine-tuning ResNet
+    "lr_adam": 1e-4,              # Оптимальный LR для fine-tuning ResNeXt-50
     "lr_radam": 1e-4,
     "num_workers": 0
 }
@@ -50,7 +50,7 @@ print(f"Используемое устройство: {device}")
 
 
 # Разбиение по 70:15:15
-# Трансформации для ImageNet (стандарт для ResNet-101)
+# Трансформации для ImageNet (стандарт для ResNeXt-50)
 imagenet_mean = [0.485, 0.456, 0.406]
 imagenet_std = [0.229, 0.224, 0.225]
 
@@ -97,7 +97,7 @@ train_loader = DataLoader(train_dataset, batch_size=CONFIG["batch_size"], shuffl
 val_loader = DataLoader(val_dataset, batch_size=CONFIG["batch_size"], shuffle=False, num_workers=CONFIG["num_workers"], pin_memory=True)
 test_loader = DataLoader(test_dataset, batch_size=CONFIG["batch_size"], shuffle=False, num_workers=CONFIG["num_workers"], pin_memory=True)
 
-# Архитектура RESNET-101
+# Архитектура ResNeXt-50 (32x4d)
 def build_resnext50(pretrained=True, num_classes=120):
     weights = models.ResNeXt50_32X4D_Weights.DEFAULT if pretrained else None
     model = models.resnext50_32x4d(weights=weights)
@@ -210,7 +210,7 @@ criterion = nn.CrossEntropyLoss()
 results_summary = {}
 histories = {}
 
-# --- ЭКСПЕРИМЕНТ 1А: Pretrained ResNet-101 + Adam ---
+# --- ЭКСПЕРИМЕНТ 1А: Pretrained ResNeXt-50 + Adam ---
 exp1a_name = "exp1a_pretrained_adam"
 model_1a = build_resnext50(pretrained=True, num_classes=num_classes)
 opt_1a = optim.Adam(model_1a.parameters(), lr=CONFIG["lr_adam"])
@@ -218,7 +218,7 @@ sched_1a = optim.lr_scheduler.StepLR(opt_1a, step_size=5, gamma=0.5)
 model_1a, histories[exp1a_name] = train_model(model_1a, opt_1a, sched_1a, criterion, CONFIG["num_epochs"], exp1a_name)
 results_summary[exp1a_name] = evaluate_test(model_1a, exp1a_name)
 
-# --- ЭКСПЕРИМЕНТ 1Б: Pretrained ResNet-101 + AdaBound (Вариант 11) ---
+# --- ЭКСПЕРИМЕНТ 1Б: Pretrained ResNeXt-50 + RAdam (Вариант 10) ---
 exp1b_name = "exp1b_pretrained_radam"
 model_1b = build_resnext50(pretrained=True, num_classes=num_classes)
 opt_1b = optim.RAdam(model_1b.parameters(), lr=CONFIG["lr_radam"])
@@ -226,7 +226,7 @@ sched_1b = optim.lr_scheduler.StepLR(opt_1b, step_size=5, gamma=0.5)
 model_1b, histories[exp1b_name] = train_model(model_1b, opt_1b, sched_1b, criterion, CONFIG["num_epochs"], exp1b_name)
 results_summary[exp1b_name] = evaluate_test(model_1b, exp1b_name)
 
-# --- ЭКСПЕРИМЕНТ 2: Scratch (с нуля) ResNet-101 + Adam ---
+# --- ЭКСПЕРИМЕНТ 2: Scratch (с нуля) ResNeXt-50 + Adam ---
 exp2_name = "exp2_scratch_adam"
 model_2 = build_resnext50(pretrained=False, num_classes=num_classes)
 opt_2 = optim.Adam(model_2.parameters(), lr=CONFIG["lr_adam"])
