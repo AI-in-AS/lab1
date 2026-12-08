@@ -32,7 +32,7 @@ _, temp_idx, _, temp_targets = train_test_split(indices, targets, test_size=0.30
 _, test_idx = train_test_split(temp_idx, test_size=0.50, stratify=temp_targets, random_state=42)
 
 test_dataset = Subset(datasets.ImageFolder(data_dir, transform=val_test_transforms), test_idx)
-test_loader = DataLoader(test_dataset, batch_size=32, shuffle=False)
+test_loader = DataLoader(test_dataset, batch_size=32, shuffle=True)
 
 # 2. Загрузка обученной модели ResNeXt-50 + RAdam (Вариант 10)
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
